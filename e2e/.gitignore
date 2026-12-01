@@ -1,0 +1,4 @@
+# 給 Playwright 找測試檔用（playwright.config.ts 開了 respectGitIgnore）：不要掃描報告資料夾。
+# 完整測試 6 組同時跑，各組開跑時會清掉自己的 reports/artifacts-<組名>；另一組剛好在掃描時資料夾消失，
+# 那一組就會以 ENOENT 直接結束（2026-11-13 第 1 次完整測試 people-events 組因此重開）。
+reports/

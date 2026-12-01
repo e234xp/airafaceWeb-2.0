@@ -20,6 +20,8 @@ const groupProjects = [
 
 export default defineConfig({
   testDir: './e2e',
+  // 有設 testDir 時 Playwright 預設不看 .gitignore，會連 e2e/reports 一起掃；打開後才會依 e2e/.gitignore 跳過報告資料夾（原因見該檔）
+  respectGitIgnore: true,
   outputDir: './e2e/reports/artifacts',
   // 單一測項的時間上限預設 90 秒：近三次完整測試裡，211 項中有 138 項通過時都在 60 秒內（×1.5 仍在 90 秒內）。
   // 比較慢的 73 項在 helpers/timeouts.ts 個別設定，由 helpers/test.ts 依測項 ID 套用。

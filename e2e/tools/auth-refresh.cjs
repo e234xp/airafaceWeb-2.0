@@ -9,6 +9,12 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 
 const STORAGE = 'e2e/.auth/admin.json';
+
+// 啟動子程式要用的 node 執行檔：開跑當下就換成真正的檔案路徑。
+// nvm-windows 切版本是把 C:\nvm4w\nodejs 改指到別的版本，process.execPath 正是那個路徑；
+// 完整測試跑一小時途中有人 nvm use 16，之後才啟動的子程式就會變成 Node 16，Playwright 不支援而直接結束
+// （2026-11-13 第 3 輪 boards 組因此登入失敗、28 項全沒跑）。
+const NODE_BIN = fs.realpathSync(process.execPath);
 const MAX_AGE_MS = 30 * 60000;
 
 function requireNode() {
@@ -60,7 +66,7 @@ function ensureFreshAuth({ env = process.env, force = false, label = '', outputD
           age === Infinity ? '登入狀態檔不存在' : originChanged ? `登入狀態檔是 ${have || '未知網址'} 的，這次要用 ${want}` : `登入狀態檔已 ${Math.round(age / 60000)} 分鐘`;
         console.log(`${label}${why}，重新登入（後端 token 約 2 小時失效）`);
         const cli = require.resolve('@playwright/test/cli');
-        const p = spawn(process.execPath, [cli, 'test', '--project=setup', '--reporter=line', ...(outputDir ? [`--output=${outputDir}`] : [])], { stdio: 'inherit', env });
+        const p = spawn(NODE_BIN, [cli, 'test', '--project=setup', '--reporter=line', ...(outputDir ? [`--output=${outputDir}`] : [])], { stdio: 'inherit', env });
         p.on('close', (code) => resolve(code ?? 1));
       }),
   );
@@ -68,4 +74,4 @@ function ensureFreshAuth({ env = process.env, force = false, label = '', outputD
   return mine;
 }
 
-module.exports = { requireNode, ensureFreshAuth };
+module.exports = { requireNode, ensureFreshAuth, NODE_BIN };

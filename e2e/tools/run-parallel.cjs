@@ -13,7 +13,7 @@
 // 不會跟「有測項失敗」混在一起。
 const fs = require('fs');
 const { spawn } = require('child_process');
-const { requireNode, ensureFreshAuth } = require('./auth-refresh.cjs');
+const { requireNode, ensureFreshAuth, NODE_BIN } = require('./auth-refresh.cjs');
 const { backendOrigin, startBackendMonitor, describeMonitor } = require('./backend-monitor.cjs');
 requireNode();
 if (fs.existsSync('.env.e2e.local')) process.loadEnvFile('.env.e2e.local');
@@ -54,7 +54,7 @@ const runOnce = (g) =>
     // 每組的 HTML 報告各自一個資料夾（e2e/reports/html-<組名>），避免 6 組互相蓋掉；全部跑完後一起壓成一個 zip
     const reportDir = reportDirOf(g);
     fs.rmSync(jsonOf(g), { force: true }); // 避免這組沒跑成時讀到上一次留下的結果
-    const p = spawn(process.execPath, [cli, 'test', `--project=${g}`, '--workers=1', '--reporter=list,html,json', `--output=e2e/reports/artifacts-${g}`, ...pass], {
+    const p = spawn(NODE_BIN, [cli, 'test', `--project=${g}`, '--workers=1', '--reporter=list,html,json', `--output=e2e/reports/artifacts-${g}`, ...pass], {
       env: { ...env, PLAYWRIGHT_HTML_OUTPUT_DIR: reportDir, PLAYWRIGHT_HTML_REPORT: reportDir, PLAYWRIGHT_HTML_OPEN: 'never', PLAYWRIGHT_JSON_OUTPUT_NAME: jsonOf(g) },
     });
     const tag = (s) => s.toString().split('\n').filter((l) => l.trim()).map((l) => `[${g}] ${l}`).join('\n') + '\n';
