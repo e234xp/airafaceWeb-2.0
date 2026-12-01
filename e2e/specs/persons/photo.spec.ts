@@ -4,7 +4,7 @@ import { TMP_DIR, writeFile } from '../../helpers/files';
 import { Kind, cleanupPersons, createPersonViaUI, fillPersonForm, gotoPersons, openAddPerson, searchPersons } from '../../helpers/persons';
 import { bodyRows } from '../../helpers/tables';
 
-// 來源 E2E-TEST-PLAN.md：PPL-005、PPL-017、VIS-005、VIS-012（註冊照片：選擇檔案；限制 10MB、最小臉 200x200、含清楚正臉）。
+// 來源 E2E-TEST-PLAN.md：PPL-005、PPL-017、VIS-005、VIS-012（註冊照片：選擇檔案；限制 10MB、最小臉 100x100、含清楚正臉）。
 // 「拍攝照片」需要 webcam，無法自動化，列為未驗證。測試人員 e2e- 開頭，afterEach 以獨立 Admin 環境清理。
 // 同一張人臉不能同時註冊給多人，因此每個測項一次只留一位帶人臉的測試人員。
 
@@ -101,13 +101,14 @@ async function checkAdd(page: Page, kind: Kind, label: string) {
   });
 }
 
-/** 不合規照片應被拒絕（預覽不變或出現提示）：無人臉、臉太小（< 200x200）。照片大小已無限制（使用者 2026-10-15 確認），超過 10MB 只記錄觀察、不判定。每種各開新表單，避免前一次的狀態影響。 */
+/** 不合規照片應被拒絕（預覽不變或出現提示）：無人臉、臉太小（< 100x100）。照片大小已無限制（使用者 2026-10-15 確認），超過 10MB 只記錄觀察、不判定。每種各開新表單，避免前一次的狀態影響。 */
 async function checkRejections(page: Page, kind: Kind, label: string, openForm: () => Promise<void>) {
   const note = (type: string, description: string) => test.info().annotations.push({ type, description });
   const bad: string[] = [];
   const cases: Array<[string, () => Promise<string>]> = [
     ['無人臉（純白圖）', () => makeVariant(page, 'noface.jpg', { size: 640, scale: 0 })],
-    ['臉太小（臉約 100px，< 200x200）', () => makeVariant(page, 'smallface.jpg', { size: 640, scale: 0.3 })],
+    // 原圖的臉約 340px，縮成 0.2 倍約 68px。刻意不貼著 100 的門檻：偵測框大小每次略有出入，貼太近會時過時不過
+    ['臉太小（臉約 68px，< 100x100）', () => makeVariant(page, 'smallface.jpg', { size: 640, scale: 0.2 })],
     ['超過 10MB（含清楚正臉）', () => makeVariant(page, 'oversize.png', { size: 2600, scale: 0.5, noisy: true, png: true })],
   ];
   for (const [name, make] of cases) {
@@ -158,7 +159,7 @@ async function checkEdit(page: Page, kind: Kind, label: string) {
 
 test.describe('註冊照片', () => {
   test(
-    '[PPL-005] 新增人員：註冊照片（選擇/拍攝）顯示，限制 10MB、最小臉 200x200 px、含清楚正臉',
+    '[PPL-005] 新增人員：註冊照片（選擇/拍攝）顯示，限制 10MB、最小臉 100x100 px、含清楚正臉',
     {
       annotation: [
         { type: '未驗證', description: '「拍攝照片」需要 webcam，無法自動化' },
@@ -167,7 +168,7 @@ test.describe('註冊照片', () => {
     async ({ page }) => checkAdd(page, 'person', '人員'),
   );
   test(
-    '[PPL-017] 編輯人員：修改人員照片或重新拍攝（10MB、最小臉 200x200 px、含清楚正臉）',
+    '[PPL-017] 編輯人員：修改人員照片或重新拍攝（10MB、最小臉 100x100 px、含清楚正臉）',
     {
       annotation: [
         { type: '未驗證', description: '「重新拍攝」需要 webcam，無法自動化' },
@@ -176,7 +177,7 @@ test.describe('註冊照片', () => {
     async ({ page }) => checkEdit(page, 'person', '人員'),
   );
   test(
-    '[VIS-005] 新增訪客：註冊照片（選擇/拍攝）、限制 10MB、最小臉 200x200 px、含清楚正臉',
+    '[VIS-005] 新增訪客：註冊照片（選擇/拍攝）、限制 10MB、最小臉 100x100 px、含清楚正臉',
     {
       annotation: [
         { type: '未驗證', description: '「拍攝照片」需要 webcam，無法自動化' },

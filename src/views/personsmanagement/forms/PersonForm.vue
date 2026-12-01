@@ -222,7 +222,7 @@
                 class="h5"
                 style="text-align: right; display: block !important"
               >
-                {{ $t('FaceMinimumResolution') }}
+                {{ $t('FaceMinimumResolution', { size: param_minFaceSizePx }) }}
               </div>
 
               <div
@@ -396,6 +396,10 @@ import Webcam from '../webcam';
 
 const dayjs = require('dayjs');
 
+// 註冊照片中，偵測到的臉寬與臉高都至少要這麼多像素才接受。
+// 畫面上的「最小臉部尺寸」提示文字也帶入這個數字，改門檻只需要改這裡。
+const MIN_FACE_SIZE_PX = 100;
+
 export default {
   name: 'PersonForm',
   props: {
@@ -408,6 +412,9 @@ export default {
   data() {
     return {
       obj_loading: null,
+
+      // 放進 data 是為了讓 template 的提示文字讀得到
+      param_minFaceSizePx: MIN_FACE_SIZE_PX,
 
       param_cardStyle: 'height: 35rem;',
       param_activeColor: '#6baee3',
@@ -567,7 +574,7 @@ export default {
             y: headY,
             width: headWidthToHunt,
             height: headWidthToHunt,
-            // 偵測到的臉本身的尺寸（最小臉部尺寸 200x200 以此判斷，不是放大後的頭部框）
+            // 偵測到的臉本身的尺寸（最小臉部尺寸 MIN_FACE_SIZE_PX 以此判斷，不是放大後的頭部框）
             faceWidth: detection.box.width,
             faceHeight: detection.box.height,
           };
@@ -737,8 +744,8 @@ export default {
       let errorText = '';
       if (!box) {
         errorText = this.$t('NoFaceDetected');
-      } else if (box.faceWidth < 200 || box.faceHeight < 200) {
-        errorText = this.$t('FaceDetailNotRecognized');
+      } else if (box.faceWidth < MIN_FACE_SIZE_PX || box.faceHeight < MIN_FACE_SIZE_PX) {
+        errorText = this.$t('FaceDetailNotRecognized', { size: MIN_FACE_SIZE_PX });
       }
       if (errorText) {
         this.$fire({
