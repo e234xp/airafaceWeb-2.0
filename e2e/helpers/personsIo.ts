@@ -120,8 +120,13 @@ export async function importViaUI(page: Page, xlsxPath: string, photoPaths: stri
   await page.getByRole('button', { name: '匯入', exact: true }).first().click();
   const fileInputs = page.locator('input[type=file]');
   await fileInputs.nth(0).setInputFiles(xlsxPath);
+  // 頁面是在背景讀 Excel，而選照片的當下就拿檔名去比對「已讀好的 Excel 列」（PersonManagementForm.vue 的 photoListener）。
+  // Excel 還沒讀完就選照片，照片會被默默丟掉：人員照樣建立成功，但沒有照片（2026-11-13 完整測試 PPL-013 匯出時因此沒有照片）。
+  // 「匯入」按鈕在 Excel 讀完、知道總筆數之前都是停用的，所以等它可以按再選照片。
+  const importButton = page.getByRole('button', { name: '匯入' }).last();
+  await expect(importButton).toBeEnabled({ timeout: 15000 });
   if (photoPaths.length > 0) await fileInputs.nth(1).setInputFiles(photoPaths);
-  await page.getByRole('button', { name: '匯入' }).last().click();
+  await importButton.click();
   const summary = page.locator('text=/成功/').last();
   await expect(summary).toContainText('總', { timeout: 60000 });
   await expect
