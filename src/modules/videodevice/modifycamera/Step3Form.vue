@@ -178,12 +178,6 @@ export default {
         { label: i18n.formatter.format('SpoofingLevelExtremeHigh'), value: 0.6 },
       ],
 
-      param_faceDetectionScore: [
-        { label: i18n.formatter.format('SpoofingLevelLow'), value: 0.1 },
-        { label: i18n.formatter.format('Medium'), value: 0.3 },
-        { label: i18n.formatter.format('SpoofingLevelHigh'), value: 0.5 },
-      ],
-
       param_aprilTagType: [
         { label: i18n.formatter.format('Disable'), value: '' },
         { label: 'tag36h11', value: 'tag36h11' },

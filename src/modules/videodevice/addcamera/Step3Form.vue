@@ -58,7 +58,11 @@
       </CRow>
       <CRow>
         <CCol sm="6">
-          <CSelect size="lg" v-model="localStep3form.face_detection_score" :options="param_faceDetectionScore" />
+          <div class="d-flex align-items-center" style="padding: 0 16px;">
+            <el-slider v-model="localStep3form.face_detection_score" :min="0.3" :max="0.9" :step="0.1"
+              :show-tooltip="true" :format-tooltip="val => val.toFixed(1)" style="flex: 1" />
+            <span class="ml-3 h5 mb-0">{{ localStep3form.face_detection_score ? localStep3form.face_detection_score.toFixed(1) : '0.3' }}</span>
+          </div>
         </CCol>
       </CRow>
 
@@ -116,12 +120,6 @@
           { label: i18n.formatter.format('SpoofingLevelLow'), value: 0.1 },
           { label: i18n.formatter.format('SpoofingLevelHigh'), value: 0.3 },
           { label: i18n.formatter.format('SpoofingLevelExtremeHigh'), value: 0.6 },
-        ],
-
-        param_faceDetectionScore: [
-          { label: i18n.formatter.format('SpoofingLevelLow'), value: 0.1 },
-          { label: i18n.formatter.format('Medium'), value: 0.3 },
-          { label: i18n.formatter.format('SpoofingLevelHigh'), value: 0.5 },
         ],
 
         param_aprilTagType: [
