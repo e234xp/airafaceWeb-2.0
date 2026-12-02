@@ -5,6 +5,8 @@ import { Kind, cleanupPersons, createPersonViaUI, fillPersonForm, gotoPersons, o
 import { bodyRows } from '../../helpers/tables';
 
 // 來源 E2E-TEST-PLAN.md：PPL-005、PPL-017、VIS-005、VIS-012（註冊照片：選擇檔案；限制 10MB、最小臉 100x100、含清楚正臉）。
+// 2026-12-02 需求變更（使用者確認）：前端不再檢查人臉與臉部尺寸，選了就採用；照片合不合格由後端判定，
+// 按「註冊」後後端用回應的 feature 欄位回報，前端跳「…但照片上傳失敗」。判定方式也經使用者同意改成驗這個流程。
 // 「拍攝照片」需要 webcam，無法自動化，列為未驗證。測試人員 e2e- 開頭，afterEach 以獨立 Admin 環境清理。
 // 同一張人臉不能同時註冊給多人，因此每個測項一次只留一位帶人臉的測試人員。
 
@@ -58,16 +60,21 @@ async function makeVariant(page: Page, name: string, opts: { size: number; scale
   return writeFile(`${TMP_DIR}/${name}`, Buffer.from(dataUrl.split(',')[1], 'base64'));
 }
 
-/** 選擇註冊照片後判定是否被接受：預覽改變即接受；否則回報提示文字。 */
+/** 選擇註冊照片後判定是否被採用：預覽換成這張照片即採用；否則回報畫面上的提示文字。 */
 async function tryPick(page: Page, file: string) {
   const before = await regSrc(page);
   await pickRegPhoto(page, file);
-  // 人臉偵測的耗時不固定：最多等 20 秒，預覽一改變就視為被接受；沒改變則再多等 3 秒確認沒有延遲更新
-  await expect.poll(() => regSrc(page), { timeout: 20000 }).not.toBe(before).catch(() => {});
-  await page.waitForTimeout(3000);
-  const after = await regSrc(page);
+  // 預覽一換就往下走。上限沿用原本的 20 秒（超過 10MB 的圖要讀檔再重存成 JPEG，比較久），需求變更後還沒重新量過
+  const accepted = await expect.poll(() => regSrc(page), { timeout: 20000 }).not.toBe(before).then(() => true, () => false);
   const hints = (await page.locator('.card.d-block .invalid-feedback, .swal2-popup, .el-message').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  return { accepted: after !== before, hints };
+  return { accepted, hints };
+}
+
+/** 按「註冊」送出，回傳後端對這次新增或修改的回應（照片被人臉引擎拒絕時 feature 是 "face not found" 或 "face too small"）。 */
+async function submitAndGetResult(page: Page) {
+  const saveResponse = page.waitForResponse((response) => /\/airafacelite\/(create|modify)(person|visitor)$/.test(response.url()) && response.request().method() === 'POST');
+  await page.getByRole('button', { name: '註冊' }).click();
+  return (await saveResponse).json();
 }
 
 const regImgInList = async (page: Page, id: string) =>
@@ -94,33 +101,48 @@ async function checkAdd(page: Page, kind: Kind, label: string) {
   await page.getByRole('button', { name: '完成' }).click();
   await searchPersons(page, id);
   expect(await regImgInList(page, id), '註冊後列表的註冊照片仍是空白圖').toContain('data:image/jpeg');
-  await checkRejections(page, kind, `新增${label}`, async () => {
+  await checkBackendJudgesPhoto(page, kind, `新增${label}`, async () => {
     await openAddPerson(page, kind);
-    await fillPersonForm(page, { id: addIds(kind), name: `e2e註冊照片拒絕${label}` });
+    await fillPersonForm(page, { id: addIds(kind), name: `e2e註冊照片不合格${label}` });
     await nextButton(page).click();
   });
 }
 
-/** 不合規照片應被拒絕（預覽不變或出現提示）：無人臉、臉太小（< 100x100）。照片大小已無限制（使用者 2026-10-15 確認），超過 10MB 只記錄觀察、不判定。每種各開新表單，避免前一次的狀態影響。 */
-async function checkRejections(page: Page, kind: Kind, label: string, openForm: () => Promise<void>) {
-  const note = (type: string, description: string) => test.info().annotations.push({ type, description });
-  const bad: string[] = [];
-  const cases: Array<[string, () => Promise<string>]> = [
-    ['無人臉（純白圖）', () => makeVariant(page, 'noface.jpg', { size: 640, scale: 0 })],
-    // 原圖的臉約 340px，縮成 0.2 倍約 68px。刻意不貼著 100 的門檻：偵測框大小每次略有出入，貼太近會時過時不過
-    ['臉太小（臉約 68px，< 100x100）', () => makeVariant(page, 'smallface.jpg', { size: 640, scale: 0.2 })],
-    ['超過 10MB（含清楚正臉）', () => makeVariant(page, 'oversize.png', { size: 2600, scale: 0.5, noisy: true, png: true })],
-  ];
-  for (const [name, make] of cases) {
-    const file = await make();
-    const oversize = name.startsWith('超過');
-    if (oversize) expect(readFileSync(file).length).toBeGreaterThan(10 * 1024 * 1024);
-    await openForm();
-    const r = await tryPick(page, file);
-    console.log('OBS', `${label}｜${name}：${r.accepted ? '被接受（預覽已改變）' : '預覽未改變'}；提示：${r.hints.join('｜') || '無'}`);
-    if (r.accepted && !oversize) bad.push(name);
-  }
-  expect(bad, `不合規的註冊照片被接受：${bad.join('、')}`).toEqual([]);
+/**
+ * 不合格的註冊照片：前端選擇時不擋（預覽換成這張），按「註冊」後由後端判定。每種各開新表單，避免前一次的狀態影響。
+ * - 無人臉：判定。後端應回 feature "face not found"，資料照樣存檔，畫面跳「…但照片上傳失敗」。
+ * - 臉太小：只記觀察、不判定後端結果。後端的臉部尺寸門檻沒有規格依據（使用者 2026-12-02 同意先記觀察）。
+ * - 超過 10MB：只記觀察、不送出。照片大小已無限制（使用者 2026-10-15 確認）。
+ */
+async function checkBackendJudgesPhoto(page: Page, kind: Kind, label: string, openForm: () => Promise<void>) {
+  const note = (description: string) => {
+    console.log('OBS', description);
+    test.info().annotations.push({ type: '觀察', description });
+  };
+
+  // 無人臉（純白圖）
+  await openForm();
+  const noFace = await tryPick(page, await makeVariant(page, 'noface.jpg', { size: 640, scale: 0 }));
+  expect(noFace.accepted, `${label}｜無人臉照片在選擇時就被前端擋下：${noFace.hints.join('｜')}`).toBe(true);
+  const noFaceResult = await submitAndGetResult(page);
+  expect(noFaceResult.feature, `${label}｜無人臉照片，後端回應的 feature`).toBe('face not found');
+  // 這個彈窗 3 秒後自己消失，所以緊接在收到回應之後檢查
+  await expect(page.getByText('照片上傳失敗')).toBeVisible();
+  await expect(page.getByText('註冊完成')).toBeVisible();
+
+  // 臉太小：原圖的臉約 340px，縮成 0.2 倍約 68px
+  await openForm();
+  const smallFace = await tryPick(page, await makeVariant(page, 'smallface.jpg', { size: 640, scale: 0.2 }));
+  expect(smallFace.accepted, `${label}｜臉太小的照片在選擇時就被前端擋下：${smallFace.hints.join('｜')}`).toBe(true);
+  const smallFaceResult = await submitAndGetResult(page);
+  note(`${label}｜臉太小（640x640 圖內臉約 68px）：後端回應 message=${smallFaceResult.message}、feature=${smallFaceResult.feature}（不判定）`);
+
+  // 超過 10MB（含清楚正臉）
+  const oversizeFile = await makeVariant(page, 'oversize.png', { size: 2600, scale: 0.5, noisy: true, png: true });
+  expect(readFileSync(oversizeFile).length).toBeGreaterThan(10 * 1024 * 1024);
+  await openForm();
+  const oversize = await tryPick(page, oversizeFile);
+  note(`${label}｜超過 10MB：${oversize.accepted ? '被採用（預覽已改變）' : '預覽未改變'}；提示：${oversize.hints.join('｜') || '無'}（不判定）`);
 }
 
 async function checkEdit(page: Page, kind: Kind, label: string) {
@@ -142,9 +164,7 @@ async function checkEdit(page: Page, kind: Kind, label: string) {
   // 後端即使收下人員資料（message 為 ok），也會用 feature 欄位回報照片被人臉引擎拒絕（"face not found"、"face too small"），
   // 照片正常時 feature 是 "ok"。前端據此跳出「更新成功，但照片上傳失敗」，這個彈窗 3 秒後會自己消失。
   // 所以直接檢查回應的 feature，不靠畫面上看到「註冊完成」就當作照片成功，也不用賭彈窗還在不在。
-  const modifyResponse = page.waitForResponse((response) => /\/airafacelite\/modify(person|visitor)$/.test(response.url()) && response.request().method() === 'POST');
-  await page.getByRole('button', { name: '註冊' }).click();
-  const modifyResult = await (await modifyResponse).json();
+  const modifyResult = await submitAndGetResult(page);
   expect(['face not found', 'face too small'], `編輯時合格人臉照被後端拒絕（feature：${modifyResult.feature}）`).not.toContain(modifyResult.feature);
   await expect(page.getByText('註冊完成')).toBeVisible();
   await expect(page.getByText('照片上傳失敗')).toHaveCount(0);
@@ -154,7 +174,7 @@ async function checkEdit(page: Page, kind: Kind, label: string) {
   const afterSrc = await regImgInList(page, id);
   expect(afterSrc, '更新後列表的註冊照片沒有改變').not.toBe(beforeSrc);
   expect(afterSrc).toContain('data:image/jpeg');
-  await checkRejections(page, kind, `編輯${label}`, openEdit);
+  await checkBackendJudgesPhoto(page, kind, `編輯${label}`, openEdit);
 }
 
 test.describe('註冊照片', () => {
