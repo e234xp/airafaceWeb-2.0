@@ -880,6 +880,7 @@
   "PhotoNotUploadedHint": "Aşağıdaki kişiler oluşturuldu ancak fotoğrafları yüklenmedi. Lütfen düzenleme sayfasından yeniden yükleyin:",
   "PhotoFaceNotFoundShort": "Yüz algılanamadı",
   "PhotoFaceTooSmallShort": "Yüz alanı çok küçük",
+  "PhotoFileUnreadable": "Bu dosya okunamıyor. Lütfen bir resim dosyası seçin.",
   "ImportAllFailed": "İçe aktarma başarısız",
   "ImportExcelRow": "Satır {row}",
   "ImportMissingRequiredFields": "{label} ({fields} eksik)",

@@ -880,6 +880,7 @@
   "PhotoNotUploadedHint": "สร้างข้อมูลบุคคลต่อไปนี้แล้ว แต่ยังไม่ได้อัปโหลดรูปภาพ โปรดอัปโหลดใหม่ที่หน้าแก้ไข:",
   "PhotoFaceNotFoundShort": "ไม่สามารถตรวจจับใบหน้าได้",
   "PhotoFaceTooSmallShort": "พื้นที่ใบหน้าเล็กเกินไป",
+  "PhotoFileUnreadable": "ไม่สามารถอ่านไฟล์นี้ได้ กรุณาเลือกไฟล์รูปภาพ",
   "ImportAllFailed": "นำเข้าไม่สำเร็จ",
   "ImportExcelRow": "แถวที่ {row}",
   "ImportMissingRequiredFields": "{label} (ไม่มี{fields})",

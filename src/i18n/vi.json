@@ -880,6 +880,7 @@
   "PhotoNotUploadedHint": "Các nhân sự sau đã được tạo nhưng ảnh chưa được tải lên. Vui lòng tải lại ở trang chỉnh sửa:",
   "PhotoFaceNotFoundShort": "Không nhận diện được khuôn mặt",
   "PhotoFaceTooSmallShort": "Vùng khuôn mặt quá nhỏ",
+  "PhotoFileUnreadable": "Không thể đọc tệp này. Vui lòng chọn tệp hình ảnh.",
   "ImportAllFailed": "Nhập thất bại",
   "ImportExcelRow": "Dòng {row}",
   "ImportMissingRequiredFields": "{label} (thiếu {fields})",

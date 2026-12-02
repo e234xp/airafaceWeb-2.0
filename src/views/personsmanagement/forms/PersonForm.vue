@@ -217,20 +217,6 @@
               >
                 {{ $t('ImageMaximumFileSize') }}
               </div> -->
-
-              <div
-                class="h5"
-                style="text-align: right; display: block !important"
-              >
-                {{ $t('FaceMinimumResolution', { size: param_minFaceSizePx }) }}
-              </div>
-
-              <div
-                class="h5"
-                style="text-align: right; display: block !important"
-              >
-                {{ $t('ImageHaveClearFace') }}
-              </div>
             </CCol>
             <!-- 左欄 -->
             <CCol sm="3" class="justify-content-center">
@@ -384,21 +370,23 @@
   </div>
 </template>
 <script>
-import * as faceapi from 'face-api.js';
-
 import StepProgress from 'vue-step-progress';
 import '@/airacss/vue-step-progress.css';
 
 import Multiselect from 'vue-multiselect';
 import '@/airacss/vue-multiselect.css';
 
+import {
+  readFileAsDataUrl,
+  loadImageFromDataUrl,
+  toRegisterPhotoDataUrl,
+  toDisplayPhotoDataUrl,
+  dataUrlToBase64,
+} from '@/utils/personPhoto';
+
 import Webcam from '../webcam';
 
 const dayjs = require('dayjs');
-
-// 註冊照片中，偵測到的臉寬與臉高都至少要這麼多像素才接受。
-// 畫面上的「最小臉部尺寸」提示文字也帶入這個數字，改門檻只需要改這裡。
-const MIN_FACE_SIZE_PX = 100;
 
 export default {
   name: 'PersonForm',
@@ -412,9 +400,6 @@ export default {
   data() {
     return {
       obj_loading: null,
-
-      // 放進 data 是為了讓 template 的提示文字讀得到
-      param_minFaceSizePx: MIN_FACE_SIZE_PX,
 
       param_cardStyle: 'height: 35rem;',
       param_activeColor: '#6baee3',
@@ -487,7 +472,6 @@ export default {
     };
   },
   created() {
-    faceapi.nets.tinyFaceDetector.loadFromUri('/models');
     this.refreshCamera();
     this.updateSettings();
   },
@@ -541,46 +525,6 @@ export default {
         if (this.value_constraintsList.length > 0) {
           this.flag_haveWebCam = true;
         }
-      });
-    },
-    async detectFaceAndGetHeadBox(img, cb) {
-      let detection = await faceapi.detectSingleFace(
-        img,
-        new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }),
-      );
-      // 預設 inputSize 416 對「臉佔畫面比例大」的照片分數偏低，偵測不到時改用 608 再試一次
-      if (!detection) {
-        detection = await faceapi.detectSingleFace(
-          img,
-          new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.4 }),
-        );
-      }
-      return new Promise((resolve) => {
-        let box = null;
-        if (detection) {
-          const rangeRatio = 2;
-          let headWidthToHunt =
-            (detection.box.width < detection.box.height ? detection.box.width : detection.box.height) * rangeRatio;
-          let headX = detection.box.x - detection.box.width / 2;
-          let headY = detection.box.y - detection.box.height / 1.2;
-          if (headX < 0) headX = 0;
-          if (headY < 0) headY = 0;
-          while (headWidthToHunt + headX > img.width || headWidthToHunt + headY > img.height) {
-            headWidthToHunt -= 1;
-          }
-
-          box = {
-            x: headX,
-            y: headY,
-            width: headWidthToHunt,
-            height: headWidthToHunt,
-            // 偵測到的臉本身的尺寸（最小臉部尺寸 MIN_FACE_SIZE_PX 以此判斷，不是放大後的頭部框）
-            faceWidth: detection.box.width,
-            faceHeight: detection.box.height,
-          };
-        }
-        if (cb) cb(box);
-        resolve(box);
       });
     },
     async updateSettings() {
@@ -725,60 +669,43 @@ export default {
           if (cb) cb(null);
         }
       };
-      input.onchange = function (e) {
+      // 用箭頭函式，裡面的 this 才是這個元件，才能呼叫 $fire 跳提示
+      input.onchange = (e) => {
         const file = e.target.files[0];
 
-        const reader = new FileReader();
-        reader.readAsDataURL(file, 'UTF-8');
-        reader.onload = async (readerEvent) => {
-          const img = document.createElement('img');
-          img.src = readerEvent.target.result;
-
-          if (cb) cb(img);
-        };
+        readFileAsDataUrl(file)
+          .then(loadImageFromDataUrl)
+          .then(
+            (img) => {
+              if (cb) cb(img);
+            },
+            () => {
+              // 檔案讀不到或不是圖片：跳視窗提醒，並當作沒選
+              this.$fire({
+                text: this.$t('PhotoFileUnreadable'),
+                type: 'error',
+                timer: 3000,
+                confirmButtonColor: '#20a8d8',
+              });
+              if (cb) cb(null);
+            },
+          );
       };
       input.click();
-    },
-    // 檢查人臉擷取框，不合格時跳視窗提醒並回傳 false
-    checkFaceBox(box) {
-      let errorText = '';
-      if (!box) {
-        errorText = this.$t('NoFaceDetected');
-      } else if (box.faceWidth < MIN_FACE_SIZE_PX || box.faceHeight < MIN_FACE_SIZE_PX) {
-        errorText = this.$t('FaceDetailNotRecognized', { size: MIN_FACE_SIZE_PX });
-      }
-      if (errorText) {
-        this.$fire({
-          text: errorText,
-          type: 'error',
-          timer: 3000,
-          confirmButtonColor: '#20a8d8',
-        });
-        return false;
-      }
-      return true;
     },
     clickOnPickRegisterPhoto() {
       this.flag_isPickingRegisterPhoto = true;
       this.selectPhotoFromFile('REGISTER', (img) => {
         if (img) {
-          // this.obj_loading = this.$loading.show( {container: this.$refs.formContainer});
-          this.detectFaceAndGetHeadBox(img, (box) => {
-            if (this.checkFaceBox(box)) {
-              try {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                canvas.getContext('2d').drawImage(img, 0, 0);
-                const dataUrl = canvas.toDataURL('image/jpeg', 1.0);
-                this.value_photoToRegister = dataUrl.replace(/^data:image\/[a-z]+;base64,/, '');
-                this.value_photoToRegisterToShow = dataUrl;
-              } catch (e) {
-                console.log('drawImage', e);
-              }
-            }
-            // if( this.obj_loading ) this.obj_loading.hide();
-          });
+          // 不在前端檢查人臉與臉部尺寸，選了就採用；
+          // 照片合不合格由後端判定，按「註冊」後依回應的 feature 提示（見 clickOnNext）
+          try {
+            const dataUrl = toRegisterPhotoDataUrl(img);
+            this.value_photoToRegister = dataUrlToBase64(dataUrl);
+            this.value_photoToRegisterToShow = dataUrl;
+          } catch (e) {
+            console.log('drawImage', e);
+          }
         }
         this.flag_isPickingRegisterPhoto = false;
       });
@@ -793,40 +720,22 @@ export default {
       if (this.flag_takingPhoto) {
         // this.obj_loading = this.$loading.show( {container: this.$refs.formContainer});
         Webcam.snap((dataUri) => {
-          const img = new Image();
-          img.src = dataUri;
           this.flag_takingPhoto = false;
           try {
             Webcam.reset();
           } catch (e) {
             console.log('Webcam.reset', e);
           }
-          this.detectFaceAndGetHeadBox(img, (box) => {
-            if (this.checkFaceBox(box)) {
-              try {
-                // 建立原始大小的 canvas (傳給後端)
-                const canvasOriginal = document.createElement('canvas');
-                canvasOriginal.width = box.width;
-                canvasOriginal.height = box.height;
-                const ctxOriginal = canvasOriginal.getContext('2d');
-                ctxOriginal.drawImage(img, box.x, box.y, box.width, box.height, 0, 0, box.width, box.height);
-                const dataUrlOriginal = canvasOriginal.toDataURL('image/jpeg', 1.0);
-                this.value_photoToRegister = dataUrlOriginal.replace(/^data:image\/[a-z]+;base64,/, '');
-
-                // 建立 200×200 的縮圖 (畫面顯示)
-                const canvasThumb = document.createElement('canvas');
-                canvasThumb.width = 200;
-                canvasThumb.height = 200;
-                const ctxThumb = canvasThumb.getContext('2d');
-                ctxThumb.drawImage(img, box.x, box.y, box.width, box.height, 0, 0, 200, 200);
-                const dataUrlThumb = canvasThumb.toDataURL('image/jpeg', 1.0);
-                this.value_photoToRegisterToShow = dataUrlThumb;
-              } catch (e) {
-                console.log('canvas', e);
-              }
-            }
-            // if( this.obj_loading ) this.obj_loading.hide();
-          });
+          // 拍到的畫面和選檔一樣處理：不在前端檢查人臉、不裁切，整張畫面送給後端判定
+          loadImageFromDataUrl(dataUri)
+            .then((img) => {
+              const dataUrl = toRegisterPhotoDataUrl(img);
+              this.value_photoToRegister = dataUrlToBase64(dataUrl);
+              this.value_photoToRegisterToShow = dataUrl;
+            })
+            .catch(() => {
+              // 拍到的畫面轉檔失敗：維持原本的照片，不更新
+            });
         });
       } else {
         Webcam.on('live', () => {
@@ -842,13 +751,13 @@ export default {
       this.flag_isPickingDisplayPhoto = true;
       this.selectPhotoFromFile('DISPLAY', (img) => {
         if (img) {
-          this.obj_loading = this.$loading.show({ container: this.$refs.formContainer });
-          this.resizeImageFromDataURL(null, img.src, 200, 200, (basr64Img) => {
-            const dataUrl = basr64Img;
-            this.value_photoToDisplay = dataUrl.replace(/^data:image\/[a-z]+;base64,/, '');
+          try {
+            const dataUrl = toDisplayPhotoDataUrl(img);
+            this.value_photoToDisplay = dataUrlToBase64(dataUrl);
             this.value_photoToDisplayToShow = dataUrl;
-            if (this.obj_loading) this.obj_loading.hide();
-          });
+          } catch (e) {
+            // 轉檔失敗：維持原本的顯示用照片，不更新
+          }
         }
         this.flag_isPickingDisplayPhoto = false;
       });
@@ -905,39 +814,6 @@ export default {
       }
       this.flag_cardNumberPass = val.length <= 20;
       return this.flag_cardNumberPass;
-    },
-    resizeImageFromDataURL(box, base64Str, maxWidth, maxHeight, callBack) {
-      // We create an image to receive the Data URI
-      const img = new Image();
-      img.src = base64Str;
-      img.onload = () => {
-        try {
-          const canvas = document.createElement('canvas');
-          canvas.x = 0;
-          canvas.y = 0;
-          canvas.width = maxWidth;
-          canvas.height = maxHeight;
-          const ctx = canvas.getContext('2d');
-          if (box) {
-            ctx.drawImage(img, box.x, box.y, box.width, box.height, 0, 0, maxWidth, maxHeight);
-          } else {
-            let rW = (img.width * 100) / maxWidth;
-            let rH = (img.height * 100) / maxHeight;
-
-            const r = Math.max(rW, rH) / 100;
-
-            rW = Math.floor(img.width / r);
-            rH = Math.floor(img.height / r);
-            const sx = Math.floor((maxWidth - rW) / 2);
-            const sy = Math.floor((maxHeight - rH) / 2);
-            ctx.drawImage(img, sx, sy, rW, rH);
-            // ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, maxWidth, maxHeight);
-          }
-          if (callBack) callBack(canvas.toDataURL('image/jpeg', 1.0));
-        } catch (e) {
-          if (callBack) callBack(null);
-        }
-      };
     },
     selWebcam(e) {
       this.value_constraintsList.forEach((d) => {

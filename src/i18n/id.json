@@ -880,6 +880,7 @@
   "PhotoNotUploadedHint": "Personel berikut telah dibuat, tetapi fotonya tidak terunggah. Silakan unggah ulang di halaman edit:",
   "PhotoFaceNotFoundShort": "Wajah tidak terdeteksi",
   "PhotoFaceTooSmallShort": "Area wajah terlalu kecil",
+  "PhotoFileUnreadable": "File ini tidak dapat dibaca. Silakan pilih file gambar.",
   "ImportAllFailed": "Impor gagal",
   "ImportExcelRow": "Baris {row}",
   "ImportMissingRequiredFields": "{label} ({fields} kosong)",

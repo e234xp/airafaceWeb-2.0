@@ -264,7 +264,13 @@ import Excel from 'exceljs/dist/exceljs.min';
 import JsZip from 'jszip';
 import XLSX from 'xlsx';
 
-import * as LoadImage from 'blueimp-load-image';
+import {
+  readFileAsDataUrl,
+  loadImageFromDataUrl,
+  toRegisterPhotoDataUrl,
+  toDisplayPhotoDataUrl,
+  dataUrlToBase64,
+} from '@/utils/personPhoto';
 
 const dayjs = require('dayjs');
 
@@ -865,7 +871,7 @@ export default {
       if (this.value_photoTotalRecords > 0) {
         lines.push(
           '',
-          `<b>${this.$t('UploadFile')}</b>`,
+          `<b>${this.$t('RegisterPhoto')}</b>`,
           counts(this.value_photoSuccessRecords, this.value_failedPhotos.length, this.value_photoTotalRecords),
         );
         if (this.value_failedPhotos.length > 0) {
@@ -973,57 +979,6 @@ export default {
 
       delete localItem.photoImage;
       delete localItem.dispImage;
-    },
-
-    async generateEXIFrontImage(file) {
-      let imgBase64 = '';
-      let imgFile = null;
-      const options = { canvas: true };
-
-      imgFile = this.checkBase64(file);
-
-      return new Promise((resolve) => {
-        LoadImage.parseMetaData(imgFile, (data) => {
-          if (data.exif) {
-            options.orientation = 1;
-          }
-          LoadImage(
-            imgFile,
-            (canvas) => {
-              if (canvas.type === 'error') return resolve(file);
-              const tempCanvas = document.createElement('canvas');
-              const tempCtx = tempCanvas.getContext('2d');
-
-              tempCanvas.width = 240;
-              tempCanvas.height = 240;
-
-              tempCtx.drawImage(canvas, 0, 0, 240, 240);
-              imgBase64 = tempCanvas.toDataURL(imgFile.type);
-              return resolve(imgBase64);
-            },
-            options,
-          );
-        });
-      });
-    },
-
-    checkBase64(file) {
-      if (typeof file === 'string') {
-        const type = file.split(':')[1].split(';')[0];
-        return this.base64ToBlob(file, type);
-      }
-      return file;
-    },
-
-    base64ToBlob(base64) {
-      const bin = atob(base64.replace(/^.*,/, ''));
-      const buffer = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i += 1) {
-        buffer[i] = bin.charCodeAt(i);
-      }
-      return new Blob([buffer.buffer], {
-        type: 'image/*',
-      });
     },
 
     async clickOnImport() {
@@ -1205,71 +1160,37 @@ export default {
           }
         };
 
-        const readerReg = new FileReader();
-        readerReg.onloadend = async () => {
-          const result = await me.generateEXIFrontImage(readerReg.result);
-
-          const pos = result.indexOf(';base64,');
-          if (pos >= 0) {
-            localItem.photoImage = result.substring(pos + 8);
-          } else console.log('====== onloadend =====> result.indexOf(base64)', pos);
-
-          proformEnroll();
-        };
-
-        const readerDisp = new FileReader();
-        readerDisp.onloadend = async () => {
-          let result = await me.generateEXIFrontImage(readerDisp.result);
-
-          const img = new Image();
-          img.src = result;
-
-          const maxWidth = 500;
-          const maxHeight = 500;
-
-          result = await new Promise((resolve1) => {
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              canvas.x = 0;
-              canvas.y = 0;
-              canvas.width = maxWidth;
-              canvas.height = maxHeight;
-              const ctx = canvas.getContext('2d');
-
-              let rW = (img.width * 100) / maxWidth;
-              let rH = (img.height * 100) / maxHeight;
-
-              const r = Math.max(rW, rH) / 100;
-
-              rW = Math.floor(img.width / r);
-              rH = Math.floor(img.height / r);
-              const sx = Math.floor((maxWidth - rW) / 2);
-              const sy = Math.floor((maxHeight - rH) / 2);
-              ctx.drawImage(img, sx, sy, rW, rH);
-
-              resolve1(canvas.toDataURL('image/jpeg', 1.0));
-            };
-          });
-
-          const pos = result.indexOf(';base64,');
-          if (pos >= 0) {
-            localItem.dispImage = result.substring(pos + 8);
-          }
-
-          if (localItem.regfile !== undefined) {
-            readerReg.readAsDataURL(localItem.regfile);
-          } else {
-            proformEnroll();
+        // 註冊照：與單筆新增用同一個函式轉成原尺寸 JPEG
+        const prepareRegisterPhoto = async () => {
+          let fileDataUrl = '';
+          try {
+            fileDataUrl = await readFileAsDataUrl(localItem.regfile);
+            const img = await loadImageFromDataUrl(fileDataUrl);
+            localItem.photoImage = dataUrlToBase64(toRegisterPhotoDataUrl(img));
+          } catch (error) {
+            // 瀏覽器解不開這張圖時，照舊把檔案內容原樣送出，由後端判定，
+            // 這樣匯入結果的照片失敗清單仍會列出這一筆
+            localItem.photoImage = dataUrlToBase64(fileDataUrl);
           }
         };
 
-        if (localItem.dispfile !== undefined) {
-          readerDisp.readAsDataURL(localItem.dispfile);
-        } else if (localItem.regfile !== undefined) {
-          readerReg.readAsDataURL(localItem.regfile);
-        } else {
-          proformEnroll();
-        }
+        // 顯示用照片：與單筆新增用同一個函式縮放
+        const prepareDisplayPhoto = async () => {
+          let fileDataUrl = '';
+          try {
+            fileDataUrl = await readFileAsDataUrl(localItem.dispfile);
+            const img = await loadImageFromDataUrl(fileDataUrl);
+            localItem.dispImage = dataUrlToBase64(toDisplayPhotoDataUrl(img));
+          } catch (error) {
+            // 瀏覽器解不開這張圖時，和註冊照一樣把檔案內容原樣送出，由後端決定要不要存，前端不自己判斷。
+            // 後端對顯示用照片不回報成敗（2026-12-02 實測：不是圖片時回應仍是 ok，只是沒有存），所以匯入結果不會列出這張
+            localItem.dispImage = dataUrlToBase64(fileDataUrl);
+          }
+        };
+
+        if (localItem.dispfile !== undefined) await prepareDisplayPhoto();
+        if (localItem.regfile !== undefined) await prepareRegisterPhoto();
+        proformEnroll();
       }
 
       let lastitem = 1;
@@ -1296,7 +1217,13 @@ export default {
           for (let i = 0; i < throttle; i += 1) takeOne();
         });
 
-      await doJobWithThrottle(this.value_excelFileImpport);
+      // 匯入期間蓋住畫面：照片以原尺寸處理後每筆較久，避免使用者以為沒反應而重按「匯入」
+      me.obj_loading = me.$loading.show({ container: me.$refs.formContainer });
+      try {
+        await doJobWithThrottle(this.value_excelFileImpport);
+      } finally {
+        if (me.obj_loading) me.obj_loading.hide();
+      }
 
       me.value_fileImporting = false;
 
