@@ -57,7 +57,26 @@
                 align="center" />
               <vxe-table-column :show-overflow="ellipsisMode" field="createDate" :title="$t('CreateDate')" sortable width="20%"
                 align="center" />
-              <vxe-table-column field="actionButton" title="" type="html" />
+              <vxe-table-column title="">
+                <template #default="{ row }">
+                  <div class="d-flex flex-column align-items-center">
+                    <template v-if="row.no_edit !== true">
+                      <vxe-button class="btn-in-cell btn-in-cell-primary" @click="clickOnModify(row)">
+                        {{ $t('Modify') }}
+                      </vxe-button>
+                      <!-- 有規則在用（或還不知道）時停用；停用時改用 btn-in-cell-disabled，才會變灰並顯示禁止游標 -->
+                      <vxe-button class="btn-in-cell"
+                        :class="[row.rules !== 0 ? 'btn-in-cell-disabled' : 'btn-in-cell-danger']"
+                        :disabled="row.rules !== 0" @click="clickOnSingleDelete(row)">
+                        {{ $t('Delete') }}
+                      </vxe-button>
+                    </template>
+                    <vxe-button v-else class="btn-in-cell btn-in-cell-warning" @click="clickOnCheck(row)">
+                      {{ $t('CheckInfo') }}
+                    </vxe-button>
+                  </div>
+                </template>
+              </vxe-table-column>
             </vxe-table>
           </div>
           <vxe-pager :layouts="[
@@ -133,51 +152,6 @@
     computed: {
       ...mapState(['ellipsisMode']),
     },
-    updated() {
-      this.value_dataItemsToShow.forEach((item) => {
-        const checkButtonId = `actionOnCheck_${item.uuid}`;
-        const modifyButtonId = `actionOnModify_${item.uuid}`;
-        const deleteButtonId = `actionOnDelete_${item.uuid}`;
-
-        let newCheckButton = null;
-        const oldCheckButton = document.getElementById(checkButtonId);
-        if (oldCheckButton && oldCheckButton.parentNode) {
-          newCheckButton = oldCheckButton.cloneNode(true);
-          oldCheckButton.parentNode.replaceChild(newCheckButton, oldCheckButton);
-          if (newCheckButton) {
-            newCheckButton.addEventListener('click', () => {
-              this.clickOnCheck(item);
-            });
-          }
-        }
-
-        let newModifyButton = null;
-        const oldModifyButton = document.getElementById(modifyButtonId);
-        if (oldModifyButton && oldModifyButton.parentNode) {
-          newModifyButton = oldModifyButton.cloneNode(true);
-          oldModifyButton.parentNode.replaceChild(newModifyButton, oldModifyButton);
-
-          if (newModifyButton) {
-            newModifyButton.addEventListener('click', () => {
-              this.clickOnModify(item);
-            });
-          }
-        }
-
-        let newDeleteButton = null;
-        const oldDeleteButton = document.getElementById(deleteButtonId);
-        if (oldDeleteButton && oldDeleteButton.parentNode) {
-          newDeleteButton = oldDeleteButton.cloneNode(true);
-          oldDeleteButton.parentNode.replaceChild(newDeleteButton, oldDeleteButton);
-
-          if (newDeleteButton) {
-            newDeleteButton.addEventListener('click', () => {
-              this.clickOnSingleDelete(item);
-            });
-          }
-        }
-      });
-    },
     watch: {
       value_searchingFilter() {
         this.value_tablePage.currentPage = 1;
@@ -247,20 +221,6 @@
           sliceList[idx].rules = count === null ? '-' : count;
 
           localItem.nameToShow = item.name;
-          if (item.no_edit !== true) {
-            const modifyButtonId = `actionOnModify_${item.uuid}`;
-            const deleteButtonId = `actionOnDelete_${item.uuid}`;
-
-            localItem.actionButton = `<input type="button" id="${modifyButtonId}" value="${this.$t('Modify')}"`
-              + ' class="btn btn-outline-primary btn-in-cell p-0"/>'
-              + '<div style="height:15px;"></div>'
-              + `<input type="button" id="${deleteButtonId}" value="${this.$t('Delete')}"`
-              + ` class="${item.rules !== 0 ? 'disabled' : ''} btn btn-outline-danger btn-in-cell p-0"/>`;
-          } else {
-            const checkButtonId = `actionOnCheck_${item.uuid}`;
-            localItem.actionButton = `<input type="button" id="${checkButtonId}" value="${this.$t('CheckInfo')}"`
-              + ' class="btn btn-outline-warning btn-in-cell p-0"/>';
-          }
         });
         return Object.assign([], sliceList);
       },

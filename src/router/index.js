@@ -101,6 +101,7 @@ const ModifyTablets = () => import('@/views/videodevice/ModifyTablets.vue');
 const DeviceGroups = () => import('@/views/videodevice/DeviceGroups.vue');
 const AddVideoDeviceGroups = () => import('@/views/videodevice/AddVideoDeviceGroups.vue');
 const ModifyVideoDeviceGroups = () => import('@/views/videodevice/ModifyVideoDeviceGroups.vue');
+const CheckVideoDeviceGroups = () => import('@/views/videodevice/CheckVideoDeviceGroups.vue');
 
 /// ////////////////////////////////////////
 /// /////    Output Device    //////////////
@@ -603,6 +604,11 @@ function configRoutes() {
               path: 'Modifyvideodevicegroups',
               name: 'ModifyVideoDeviceGroups',
               component: ModifyVideoDeviceGroups,
+            },
+            {
+              path: 'checkvideodevicegroups',
+              name: 'CheckVideoDeviceGroups',
+              component: CheckVideoDeviceGroups,
             },
           ],
         },

@@ -6,6 +6,7 @@
           :on-add="onAdd"
           :on-delete="onDelete"
           :on-modify="onModify"
+          :on-check="onCheck"
           :on-get-items="onGetItems"
         />
       </CCol>
@@ -61,6 +62,18 @@ export default {
     async onModify(item) {
       this.$router.push({
         name: 'ModifyVideoDeviceGroups',
+        params: {
+          value_returnRoutePath: 'DeviceGroups',
+          value_returnRouteName: this.$t('Return'),
+          item,
+        },
+      });
+    },
+
+    // 檢視（預設群組不能編輯，只能檢視）
+    onCheck(item) {
+      this.$router.push({
+        name: 'CheckVideoDeviceGroups',
         params: {
           value_returnRoutePath: 'DeviceGroups',
           value_returnRouteName: this.$t('Return'),
