@@ -69,6 +69,7 @@
             keep-source
             highlight-current-row
             :edit-config="{ trigger: 'manual', mode: 'row' }"
+            :checkbox-config="{ checkMethod: checkboxSelectable }"
           >
             <vxe-table-column
               type="checkbox"
@@ -115,20 +116,32 @@
             <vxe-table-column min-width="8%">
               <template #default="{ row }">
                 <div class="d-flex flex-column align-items-center">
+                  <!-- 預設群組不能編輯，只顯示「檢視」（與人員群組的預設群組一致） -->
                   <vxe-button
-                    class="btn-in-cell-primary btn-in-cell"
-                    @click="handleOnModify(row)"
-                    :disabled="isDefaultGroup(row)"
+                    v-if="isDefaultGroup(row)"
+                    class="btn-in-cell btn-in-cell-warning"
+                    @click="handleOnCheck(row)"
                   >
-                    {{ disp_modify }}
+                    {{ $t('CheckInfo') }}
                   </vxe-button>
-                  <vxe-button
-                    class="btn-in-cell-danger btn-in-cell"
-                    @click="handleOnSingleDelete(row)"
-                    :disabled="isDefaultGroup(row) || row.rules !== 0"
-                  >
-                    {{ disp_delete }}
-                  </vxe-button>
+                  <template v-else>
+                    <vxe-button
+                      class="btn-in-cell btn-in-cell-primary"
+                      @click="handleOnModify(row)"
+                    >
+                      {{ disp_modify }}
+                    </vxe-button>
+                    <!-- 有規則在用（或還不知道）時停用；停用時改用 btn-in-cell-disabled，
+                         才會變灰並顯示禁止游標（btn-in-cell-danger 會用 !important 蓋掉灰色） -->
+                    <vxe-button
+                      class="btn-in-cell"
+                      :class="[row.rules !== 0 ? 'btn-in-cell-disabled' : 'btn-in-cell-danger']"
+                      @click="handleOnSingleDelete(row)"
+                      :disabled="row.rules !== 0"
+                    >
+                      {{ disp_delete }}
+                    </vxe-button>
+                  </template>
                 </div>
               </template>
             </vxe-table-column>
@@ -168,6 +181,7 @@ export default {
     onAdd: { type: Function },
     onDelete: { type: Function },
     onModify: { type: Function },
+    onCheck: { type: Function },
     onGetItems: { type: Function },
   },
   data() {
@@ -245,6 +259,10 @@ export default {
     isDefaultGroup(item) {
       return item.uuid === '0' || item.uuid === '1';
     },
+    // 預設群組的 checkbox 停用，不能勾選（與人員群組的預設群組一致）
+    checkboxSelectable({ row }) {
+      return !this.isDefaultGroup(row);
+    },
     // 有幾條規則用到這個群組；還不知道規則時回傳 null
     countRules(item) {
       return countRulesUsingGroup(this.value_rule_list, 'divice_groups', [item.uuid]);
@@ -320,6 +338,9 @@ export default {
     },
     handleOnModify(item) {
       this.onModify(item);
+    },
+    handleOnCheck(item) {
+      if (this.onCheck) this.onCheck(item);
     },
     deleteItem(listToDel) {
       const self = this;
