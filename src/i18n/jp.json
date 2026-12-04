@@ -288,6 +288,7 @@
   "GreetingMode": "挨拶モード",
   "Group": "グループ",
   "GroupName": "グループ名",
+  "GroupInUseByRulesCannotDelete": "以下のグループはアクセスルールで使用中のため削除できません：{groups}",
   "GroupPersonList": "グループパーソンリスト",
   "GroupToApply": "グループ適用",
   "GuardBoard": "セキュリティモード",

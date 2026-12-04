@@ -101,6 +101,7 @@ export default {
           confirmButtonColor: '#20a8d8',
           confirmButtonText: this.$t('OK'),
         });
+        return;
       }
       if (cb) cb(true);
     },

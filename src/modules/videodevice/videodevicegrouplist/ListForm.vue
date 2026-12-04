@@ -118,14 +118,14 @@
                   <vxe-button
                     class="btn-in-cell-primary btn-in-cell"
                     @click="handleOnModify(row)"
-                    :disabled="row.uuid==='0' || row.uuid==='1'"
+                    :disabled="isDefaultGroup(row)"
                   >
                     {{ disp_modify }}
                   </vxe-button>
                   <vxe-button
                     class="btn-in-cell-danger btn-in-cell"
                     @click="handleOnSingleDelete(row)"
-                    :disabled="row.uuid==='0' || row.uuid==='1' || row.rules > 0"
+                    :disabled="isDefaultGroup(row) || row.rules !== 0"
                   >
                     {{ disp_delete }}
                   </vxe-button>
@@ -159,6 +159,7 @@
 import i18n from '@/i18n';
 import { mapState } from 'vuex';
 import TableObserver from '@/utils/TableObserver.vue';
+import { fetchAllEventRules, countRulesUsingGroup } from '@/utils/eventRules';
 
 export default {
   name: 'VideoDeviceGroups',
@@ -180,7 +181,8 @@ export default {
         totalResult: 0,
       },
       value_searchingFilter: '',
-      value_rule_list: [],
+      // 全部事件規則；null 代表還沒抓到或抓失敗（不知道群組有沒有被規則用到，所以不能刪）
+      value_rule_list: null,
 
       disp_header: i18n.formatter.format('NewVideoDeviceGroups'),
       disp_search: i18n.formatter.format('Search'),
@@ -208,15 +210,11 @@ export default {
       );
     },
   },
-  async mounted() {
-    const self = this;
-    self.refreshTableItems();
-
-    const { data: { list } } = await this.$globalGetEventList(
-      '', ['http', 'line', 'mail', 'wiegand', 'iobox'],
-    );
-
-    this.value_rule_list = list;
+  mounted() {
+    // 群組列表和規則同時抓；規則數量在 generateFilteredData 計算，
+    // 兩邊不管誰先回來，loadRuleList 抓完都會重算一次，數字才會正確
+    this.refreshTableItems();
+    this.loadRuleList();
   },
   methods: {
     handlePageChange({ currentPage, pageSize }) {
@@ -226,6 +224,53 @@ export default {
         this.value_allTableItems,
         this.value_searchingFilter,
       );
+    },
+    async loadRuleList() {
+      this.value_rule_list = await fetchAllEventRules(this);
+      if (this.value_rule_list === null) {
+        this.$fire({
+          title: this.$t('NetworkLoss'),
+          text: '',
+          type: 'error',
+          timer: 3000,
+          confirmButtonColor: '#20a8d8',
+        });
+      }
+      this.value_dataItemsToShow = this.generateFilteredData(
+        this.value_allTableItems,
+        this.value_searchingFilter,
+      );
+    },
+    // 系統預設的群組（uuid 0、1）不能修改或刪除
+    isDefaultGroup(item) {
+      return item.uuid === '0' || item.uuid === '1';
+    },
+    // 有幾條規則用到這個群組；還不知道規則時回傳 null
+    countRules(item) {
+      return countRulesUsingGroup(this.value_rule_list, 'divice_groups', [item.uuid]);
+    },
+    // 有規則在用（或還不知道有沒有）的群組不能刪；不能刪時跳提示並回傳 false
+    checkGroupsDeletable(list) {
+      if (this.value_rule_list === null) {
+        this.$fire({
+          title: this.$t('NetworkLoss'),
+          text: '',
+          type: 'error',
+          timer: 3000,
+          confirmButtonColor: '#20a8d8',
+        });
+        return false;
+      }
+      const inUse = list.filter((item) => this.countRules(item) > 0);
+      if (inUse.length > 0) {
+        this.$fire({
+          text: this.$t('GroupInUseByRulesCannotDelete', { groups: inUse.map((item) => item.name).join(', ') }),
+          type: 'error',
+          confirmButtonColor: '#20a8d8',
+        });
+        return false;
+      }
+      return true;
     },
     async refreshTableItems() {
       const self = this;
@@ -263,8 +308,9 @@ export default {
       );
 
       sliceList.forEach((item, idx) => {
-        sliceList[idx].rules = self.value_rule_list
-          .filter((rule) => rule.divice_groups.indexOf(item.uuid) >= 0).length;
+        const count = self.countRules(item);
+        // 還不知道規則時顯示「-」，刪除按鈕也會停用（見 template 的 row.rules !== 0）
+        sliceList[idx].rules = count === null ? '-' : count;
       });
 
       return Object.assign([], sliceList);
@@ -293,14 +339,17 @@ export default {
     handleOnSingleDelete(item) {
       const self = this;
 
-      if (!item) return;
+      if (!item || self.isDefaultGroup(item)) return;
+      if (!self.checkGroupsDeletable([item])) return;
       self.deleteItem([item]);
     },
     handleOnMultipleDelete() {
       const self = this;
-      const list = this.$refs.mainTable.getCheckboxRecords();
+      // 預設群組不能刪，勾到也排除
+      const list = this.$refs.mainTable.getCheckboxRecords().filter((item) => !self.isDefaultGroup(item));
 
       if (list.length === 0) return;
+      if (!self.checkGroupsDeletable(list)) return;
 
       self.deleteItem(list);
     },

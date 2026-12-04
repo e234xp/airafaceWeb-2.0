@@ -288,6 +288,7 @@
   "GreetingMode": "Chế độ chào hỏi",
   "Group": "Nhóm",
   "GroupName": "Tên nhóm",
+  "GroupInUseByRulesCannotDelete": "Các nhóm sau đang được quy tắc truy cập sử dụng nên không thể xóa: {groups}",
   "GroupPersonList": "Danh sách nhóm người",
   "GroupToApply": "Áp dụng cho nhóm",
   "GuardBoard": "Chế độ bảo mật",

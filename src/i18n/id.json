@@ -288,6 +288,7 @@
   "GreetingMode": "Mode Salam",
   "Group": "Grup",
   "GroupName": "Nama Grup",
+  "GroupInUseByRulesCannotDelete": "Grup berikut digunakan oleh aturan akses dan tidak dapat dihapus: {groups}",
   "GroupPersonList": "Daftar Grup",
   "GroupToApply": "Terapkan ke Grup",
   "GuardBoard": "mode aman",

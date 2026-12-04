@@ -283,6 +283,7 @@
   "GreetingMode": "Mode d'accueil",
   "Group": "Groupe",
   "GroupName": "Nom de groupe",
+  "GroupInUseByRulesCannotDelete": "Ces groupes sont utilisés par des règles d'accès et ne peuvent pas être supprimés : {groups}",
   "GroupPersonList": "Liste des personnes de groupe",
   "GroupToApply": "Postuler au groupe",
   "GuardBoard": "Mode sécurité",
