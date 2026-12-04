@@ -288,6 +288,7 @@
   "GreetingMode": "โหมดอวยพร",
   "Group": "กลุ่ม",
   "GroupName": "ชื่อกลุ่ม",
+  "GroupInUseByRulesCannotDelete": "กลุ่มต่อไปนี้ถูกใช้งานโดยกฎการเข้าถึงและไม่สามารถลบได้: {groups}",
   "GroupPersonList": "รายชื่อบุคคลกลุ่ม",
   "GroupToApply": "สมัครเป็นกลุ่ม",
   "GuardBoard": "โหมดความปลอดภัย",

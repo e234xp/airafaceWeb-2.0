@@ -288,6 +288,7 @@
   "GreetingMode": "Selamlama Modu",
   "Group": "Grup",
   "GroupName": "Grup Adı",
+  "GroupInUseByRulesCannotDelete": "Bu gruplar erişim kuralları tarafından kullanıldığı için silinemez: {groups}",
   "GroupPersonList": "Grup Kişi Listesi",
   "GroupToApply": "Gruba Başvur",
   "GuardBoard": "Güvenlik Modu",

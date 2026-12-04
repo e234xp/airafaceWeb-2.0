@@ -277,6 +277,7 @@
   "GreetingMode": "인사 모드",
   "Group": "그룹",
   "GroupName": "그룹 이름",
+  "GroupInUseByRulesCannotDelete": "다음 그룹은 출입 규칙에서 사용 중이므로 삭제할 수 없습니다: {groups}",
   "GroupPersonList": "그룹 인원 목록",
   "GroupToApply": "그룹에 적용",
   "GuardBoard": "보안 모드",

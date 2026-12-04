@@ -291,6 +291,7 @@
   "GreetingMode": "Greeting Mode",
   "Group": "Group",
   "GroupName": "Group Name",
+  "GroupInUseByRulesCannotDelete": "These groups are used by access rules and cannot be deleted: {groups}",
   "GroupPersonList": "Group Person List",
   "GroupToApply": "Apply to Group",
   "GuardBoard": "Security Mode",
