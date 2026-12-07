@@ -57,7 +57,26 @@
                 align="center" />
               <vxe-table-column :show-overflow="ellipsisMode" field="createDate" :title="$t('CreateDate')" sortable width="20%"
                 align="center" />
-              <vxe-table-column field="actionButton" title="" type="html" />
+              <vxe-table-column title="">
+                <template #default="{ row }">
+                  <div class="d-flex flex-column align-items-center">
+                    <template v-if="row.no_edit !== true">
+                      <vxe-button class="btn-in-cell btn-in-cell-primary" @click="clickOnModify(row)">
+                        {{ $t('Modify') }}
+                      </vxe-button>
+                      <!-- 有規則在用（或還不知道）時停用；停用時改用 btn-in-cell-disabled，才會變灰並顯示禁止游標 -->
+                      <vxe-button class="btn-in-cell"
+                        :class="[row.rules !== 0 ? 'btn-in-cell-disabled' : 'btn-in-cell-danger']"
+                        :disabled="row.rules !== 0" @click="clickOnSingleDelete(row)">
+                        {{ $t('Delete') }}
+                      </vxe-button>
+                    </template>
+                    <vxe-button v-else class="btn-in-cell btn-in-cell-warning" @click="clickOnCheck(row)">
+                      {{ $t('CheckInfo') }}
+                    </vxe-button>
+                  </div>
+                </template>
+              </vxe-table-column>
             </vxe-table>
           </div>
           <vxe-pager :layouts="[
@@ -80,6 +99,7 @@
   import i18n from '@/i18n';
   import { mapState } from 'vuex';
   import TableObserver from '@/utils/TableObserver.vue';
+  import { fetchAllEventRules, countRulesUsingGroup } from '@/utils/eventRules';
 
   export default {
     name: 'GroupManagementForm',
@@ -98,7 +118,8 @@
 
         value_dataItemsToShow: [],
         value_allTableItems: [],
-        value_rule_list: [],
+        // 全部事件規則；null 代表還沒抓到或抓失敗（不知道群組有沒有被規則用到，所以不能刪）
+        value_rule_list: null,
         value_tablePage: {
           currentPage: 1,
           pageSize: 10,
@@ -114,61 +135,22 @@
     mixins: [TableObserver],
     created() { },
     async mounted() {
-      const { data: { list } } = await this.$globalGetEventList(
-        '', ['http', 'line', 'mail', 'wiegand', 'iobox'],
-      );
-      this.value_rule_list = list;
+      this.value_rule_list = await fetchAllEventRules(this);
+      if (this.value_rule_list === null) {
+        this.$fire({
+          title: this.$t('NetworkLoss'),
+          text: '',
+          type: 'error',
+          timer: 3000,
+          confirmButtonColor: '#20a8d8',
+        });
+      }
 
       this.refreshTableItems();
       this.observeTableSize();
     },
     computed: {
       ...mapState(['ellipsisMode']),
-    },
-    updated() {
-      this.value_dataItemsToShow.forEach((item) => {
-        const checkButtonId = `actionOnCheck_${item.uuid}`;
-        const modifyButtonId = `actionOnModify_${item.uuid}`;
-        const deleteButtonId = `actionOnDelete_${item.uuid}`;
-
-        let newCheckButton = null;
-        const oldCheckButton = document.getElementById(checkButtonId);
-        if (oldCheckButton && oldCheckButton.parentNode) {
-          newCheckButton = oldCheckButton.cloneNode(true);
-          oldCheckButton.parentNode.replaceChild(newCheckButton, oldCheckButton);
-          if (newCheckButton) {
-            newCheckButton.addEventListener('click', () => {
-              this.clickOnCheck(item);
-            });
-          }
-        }
-
-        let newModifyButton = null;
-        const oldModifyButton = document.getElementById(modifyButtonId);
-        if (oldModifyButton && oldModifyButton.parentNode) {
-          newModifyButton = oldModifyButton.cloneNode(true);
-          oldModifyButton.parentNode.replaceChild(newModifyButton, oldModifyButton);
-
-          if (newModifyButton) {
-            newModifyButton.addEventListener('click', () => {
-              this.clickOnModify(item);
-            });
-          }
-        }
-
-        let newDeleteButton = null;
-        const oldDeleteButton = document.getElementById(deleteButtonId);
-        if (oldDeleteButton && oldDeleteButton.parentNode) {
-          newDeleteButton = oldDeleteButton.cloneNode(true);
-          oldDeleteButton.parentNode.replaceChild(newDeleteButton, oldDeleteButton);
-
-          if (newDeleteButton) {
-            newDeleteButton.addEventListener('click', () => {
-              this.clickOnSingleDelete(item);
-            });
-          }
-        }
-      });
     },
     watch: {
       value_searchingFilter() {
@@ -189,6 +171,33 @@
       cellStyle() {
         return 'fontSize:18px;';
       },
+      // 有幾條規則用到這個群組（規則裡可能存 uuid 或群組名稱）；還不知道規則時回傳 null
+      countRules(item) {
+        return countRulesUsingGroup(this.value_rule_list, 'group_list', [item.uuid, item.name]);
+      },
+      // 有規則在用（或還不知道有沒有）的群組不能刪；不能刪時跳提示並回傳 false
+      checkGroupsDeletable(list) {
+        if (this.value_rule_list === null) {
+          this.$fire({
+            title: this.$t('NetworkLoss'),
+            text: '',
+            type: 'error',
+            timer: 3000,
+            confirmButtonColor: '#20a8d8',
+          });
+          return false;
+        }
+        const inUse = list.filter((item) => this.countRules(item) > 0);
+        if (inUse.length > 0) {
+          this.$fire({
+            text: this.$t('GroupInUseByRulesCannotDelete', { groups: inUse.map((item) => item.name).join(', ') }),
+            type: 'error',
+            confirmButtonColor: '#20a8d8',
+          });
+          return false;
+        }
+        return true;
+      },
       generateFilteredData(sourceData, filter) {
         const filteredItems = filter.length === 0
           ? sourceData
@@ -207,24 +216,11 @@
         sliceList.forEach((item, idx) => {
           const localItem = item;
 
-          sliceList[idx].rules = this.value_rule_list
-            .filter((rule) => rule.group_list.indexOf(item.uuid) >= 0 || rule.group_list.indexOf(item.name) >= 0).length;
+          const count = this.countRules(item);
+          // 還不知道規則時顯示「-」，刪除按鈕也會停用
+          sliceList[idx].rules = count === null ? '-' : count;
 
           localItem.nameToShow = item.name;
-          if (item.no_edit !== true) {
-            const modifyButtonId = `actionOnModify_${item.uuid}`;
-            const deleteButtonId = `actionOnDelete_${item.uuid}`;
-
-            localItem.actionButton = `<input type="button" id="${modifyButtonId}" value="${this.$t('Modify')}"`
-              + ' class="btn btn-outline-primary btn-in-cell p-0"/>'
-              + '<div style="height:15px;"></div>'
-              + `<input type="button" id="${deleteButtonId}" value="${this.$t('Delete')}"`
-              + ` class="${item.rules > 0 ? 'disabled' : ''} btn btn-outline-danger btn-in-cell p-0"/>`;
-          } else {
-            const checkButtonId = `actionOnCheck_${item.uuid}`;
-            localItem.actionButton = `<input type="button" id="${checkButtonId}" value="${this.$t('CheckInfo')}"`
-              + ' class="btn btn-outline-warning btn-in-cell p-0"/>';
-          }
         });
         return Object.assign([], sliceList);
       },
@@ -281,7 +277,7 @@
         }
       },
       clickOnSingleDelete(item) {
-        if (item.rules > 0) return;
+        if (!this.checkGroupsDeletable([item])) return;
         const list = [item];
         if (list.length > 0) {
           this.deleteItem(list);
@@ -290,6 +286,7 @@
       clickOnMultipleDelete() {
         const list = this.$refs.mainTable.getCheckboxRecords();
         const listToDel = list.filter((item) => !item.fixed);
+        if (listToDel.length > 0 && !this.checkGroupsDeletable(listToDel)) return;
         this.deleteItem(listToDel);
       },
       clickOnModify(item) {

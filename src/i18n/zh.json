@@ -291,6 +291,7 @@
   "GreetingMode": "問候語模式",
   "Group": "群組",
   "GroupName": "群組名稱",
+  "GroupInUseByRulesCannotDelete": "以下群組仍有門禁規則在使用，無法刪除：{groups}",
   "GroupPersonList": "群組人員",
   "GroupToApply": "套用群組",
   "GuardBoard": "保全模式",
