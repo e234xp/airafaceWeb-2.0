@@ -344,7 +344,7 @@ test.describe('CAM', () => {
   // 人臉擷取閾值預設值（新增精靈第 3 步，不建立攝影機）
   const defaults = [
     { id: 'CAM-013', title: '人臉擷取閾值預設值：最小人臉尺寸 = 0（不限制）', step: '預設值: - 最小人臉尺寸: 0 (不限制)', check: async (page: Page) => expect(await thresholdFields(page).minFace.inputValue()).toBe('0') },
-    { id: 'CAM-014', title: '人臉擷取閾值預設值：辨識分數閾值 = 0.3', step: '預設值: - 辨識分數閾值:預設 0.3', check: async (page: Page) => expect(await thresholdFields(page).score.inputValue()).toBe('0.3') },
+    { id: 'CAM-014', title: '人臉擷取閾值預設值：辨識分數閾值 = 0.85', step: '預設值: - 辨識分數閾值:預設 0.85', check: async (page: Page) => expect(await thresholdFields(page).score.inputValue()).toBe('0.85') },
     { id: 'CAM-015', title: '人臉擷取閾值預設值：人臉擷取時間 = 500 ms', step: '預設值: - 人臉擷取時間(毫秒): 500 ms', check: async (page: Page) => expect(await thresholdFields(page).interval.inputValue()).toBe('500') },
     { id: 'CAM-016', title: '人臉擷取閾值預設值：防偽 = 高', step: '預設值: - 防偽: 高', check: async (page: Page) => expect(await selectedLabel(thresholdFields(page).antiSpoof)).toBe('高') },
   ];

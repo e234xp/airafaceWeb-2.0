@@ -200,7 +200,7 @@
           connection_info: '/media/video1',
           roi: [{}, {}, {}, {}, {}],
           face_min_length: 0,
-          target_score: 0.3,
+          target_score: 0.85,
           capture_interval: 500,
           antispoofing_score: 0.3,
           april_tag_type: '',
